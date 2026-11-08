@@ -38,7 +38,9 @@ class TestUnitAndData(unittest.TestCase):
         mon.CTABLE["OPENBRIDGES"].clear()
         mon.ACTIVE.clear()
         mon.HANG.clear()
+        mon.DYNAMIC.clear()
         mon.LASTHEARD.clear()
+        mon.STREAM_RSSI.clear()
         mon.UNIT_SMS_RECENT.clear()
         mon.ALIASES["sub"].clear()
         mon.ALIASES["sub"].update({
@@ -120,6 +122,23 @@ class TestUnitAndData(unittest.TestCase):
         slot = mon.CTABLE["MASTERS"]["MASTER-B"]["PEERS"][222][1]
         self.assertTrue(slot["TS"])
         self.assertEqual(slot["SID"], "new")
+
+    def test_lastheard_group_keeps_latest_rssi(self):
+        mon.rts_update(_event(
+            "GROUP VOICE", "START", "MASTER-A", 111, dest="2350", duration="82"))
+        mon.rts_update(_event(
+            "GROUP VOICE", "RSSI", "MASTER-A", 111, dest="2350", duration="91"))
+        mon.record_lastheard(_event(
+            "GROUP VOICE", "END", "MASTER-A", 111, dest="2350", duration="4.20"))
+        row = mon.LASTHEARD[0]
+        self.assertEqual(row["tg"], 2350)
+        self.assertEqual(row["rssi"], "-91 dBm")
+        self.assertEqual(row["ber"], "0.0")
+
+    def test_lastheard_ignores_duration_as_rssi(self):
+        mon.record_lastheard(_event(
+            "GROUP VOICE", "END", "MASTER-A", 111, dest="2350", duration="4.20"))
+        self.assertEqual(mon.LASTHEARD[0]["rssi"], "")
 
     def test_lastheard_sms_is_data_and_deduped(self):
         sms = [

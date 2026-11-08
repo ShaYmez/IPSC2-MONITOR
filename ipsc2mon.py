@@ -90,6 +90,7 @@ CONFIG = {}
 BRIDGES = {}
 CTABLE = {"MASTERS": {}, "PEERS": {}, "OPENBRIDGES": {}}
 LASTHEARD = deque(maxlen=70)
+STREAM_RSSI = {}
 ACTIVE = {}
 HANG = {}
 ENDED_SID = {}
@@ -1378,13 +1379,16 @@ def rts_update(parts):
                     "UNIT_TO": "",
                 })
             elif action == "RSSI" and str(slot.get("SID") or "") == stream_id:
-                slot["RSSI"] = _event_rssi(parts)
+                if crx == "RX":
+                    slot["RSSI"] = _event_rssi(parts)
             elif action == "END" and (
                 not slot.get("SID")
                 or str(slot.get("SID")) == stream_id
                 or str(slot.get("DEST") or "") == str(destination)
             ):
                 peer[time_slot] = empty_slot()
+        if action in ("START", "RSSI") and trx == "RX":
+            note_stream_rssi(stream_id, _event_rssi(parts))
         if action == "START":
             talker = find_peer(source_peer)
             if not talker or not _is_local_radio(source_peer):
@@ -1453,17 +1457,33 @@ def rts_update(parts):
 
 
 def _event_rssi(parts):
+    """Raw Homebrew RSSI as `-N dBm`. Zero, duration, and a missing field stay blank."""
     if len(parts) < 10:
         return ""
+    raw = str(parts[9]).strip()
+    if not raw or "." in raw:
+        return ""
     try:
-        value = int(float(parts[9]))
+        value = int(raw)
     except (TypeError, ValueError):
         return ""
     if value <= 0:
         return ""
-    if value < 200:
-        return f"-{value} dBm"
-    return ""
+    return f"-{value} dBm"
+
+
+def note_stream_rssi(stream_id, label):
+    if not stream_id or not label:
+        return
+    STREAM_RSSI[str(stream_id)] = label
+    extra = len(STREAM_RSSI) - 200
+    if extra > 0:
+        for key in list(STREAM_RSSI)[:extra]:
+            STREAM_RSSI.pop(key, None)
+
+
+def take_stream_rssi(stream_id):
+    return STREAM_RSSI.pop(str(stream_id), "")
 
 
 def _heard_floor(stream_id):
@@ -1489,7 +1509,7 @@ def _append_lastheard(peer, source_peer, source_sub, time_slot, stream_id, **ext
         "alias": extra.pop("alias", alias_name(source_sub, "sub")),
         "ts": time_slot,
         "ber": "0.0",
-        "rssi": "",
+        "rssi": extra.pop("rssi", "") or "",
         "floor": floor,
         **extra,
     })
@@ -1511,6 +1531,7 @@ def record_lastheard(parts):
         stream_id = parts[4]
     except (TypeError, ValueError):
         return
+    rssi = take_stream_rssi(stream_id)
     peer = find_peer(source_peer)
     if not peer:
         return
@@ -1528,6 +1549,7 @@ def record_lastheard(parts):
             dest=destination,
             dest_call=dest_call,
             alias=alias_name(destination, "sub") or dest_call,
+            rssi=rssi,
         )
         return
     _append_lastheard(
@@ -1535,6 +1557,7 @@ def record_lastheard(parts):
         kind="group",
         sec=f"{duration:.1f}",
         tg=destination,
+        rssi=rssi,
     )
 
 
