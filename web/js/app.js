@@ -251,18 +251,27 @@
 
   function renderRemap(data) {
     let html = `<table>
-      <thead><tr><th colspan="8">REFLECTOR TO TG MAPPING</th></tr></thead>
+      <thead><tr><th colspan="10">DIAL-A-TG</th></tr></thead>
       <tbody>
         <tr>
-          <th class="tableft">NR</th><th class="tableft">NAME</th><th class="tableft">TG</th>
-          <th class="tableft">TS</th><th class="tableft">Reflector</th>
-          <th>IDs</th><th>IDs</th><th>ON/OFF</th>
+          <th class="tableft">NR</th><th class="tableft">CALL</th>
+          <th class="tableft">ID</th><th class="tableft">HW</th>
+          <th class="tableft">DIAL</th><th class="tableft">TG</th>
+          <th class="tableft">TS</th><th class="tableft">TIMER</th>
+          <th class="tableft">STICKY</th><th class="tableft">TIME</th>
         </tr>`;
     (data.rows || []).forEach((row, idx) => {
       html += `<tr>
-        <td>${idx + 1}</td><td>${esc(row.name)}</td><td>${esc(row.tg)}</td>
-        <td>${esc(row.ts)}</td><td>${esc(row.reflector)}</td>
-        <td>${esc(row.on)}</td><td>${esc(row.off)}</td><td>${esc(row.active)}</td>
+        <td>${idx + 1}</td>
+        <td>${esc(row.call)}</td>
+        <td>${esc(row.id)}</td>
+        <td>${esc(row.hw)}</td>
+        <td>${esc(row.dial)}</td>
+        <td${cls(row.tg_state)}>${esc(row.tg)}${row.name ? " " + esc(row.name) : ""}</td>
+        <td>${esc(row.ts)}</td>
+        <td>${esc(row.timer)}</td>
+        <td>${esc(row.sticky)}</td>
+        <td>${esc(row.time)}</td>
       </tr>`;
     });
     html += "</tbody></table>";

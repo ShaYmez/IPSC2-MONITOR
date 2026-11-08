@@ -1775,25 +1775,46 @@ def matrix_payload():
     return {"stamp": now_stamp(), "ts1": grid("TS1_STATIC"), "ts2": grid("TS2_STATIC")}
 
 
+def peer_dial_tg(peer):
+    dial = str(peer.get("REFLECTOR") or "").strip()
+    if not dial or dial in DIAL_SERVICE:
+        return ""
+    return dial
+
+
+def remap_ts(peer, tg):
+    tg = str(tg or "")
+    for ts in (2, 1):
+        act = slot_activity(peer, ts)
+        if str(act.get("tg") or "") == tg:
+            return ts
+        if peer_dynamic_tg(peer, ts) == tg:
+            return ts
+    return 2 if classify_peer(peer.get("ID"), peer) == "hotspot" else 1
+
+
 def remap_payload():
     rows = []
-    for name, systems in (BRIDGES or {}).items():
-        if not isinstance(systems, list):
+    for _, peer in sorted_peers():
+        dial = peer_dial_tg(peer)
+        if not dial:
             continue
-        for system in systems:
-            try:
-                tgid = int_id(system.get("TGID"))
-            except Exception:
-                continue
-            rows.append({
-                "name": name,
-                "tg": tgid,
-                "ts": system.get("TS"),
-                "reflector": field_str(system.get("SYSTEM")),
-                "on": ", ".join(str(int_id(x)) for x in (system.get("ON") or [])[:3]),
-                "off": ", ".join(str(int_id(x)) for x in (system.get("OFF") or [])[:3]),
-                "active": "ON" if system.get("ACTIVE") else "OFF",
-            })
+        tg, tg_state = app_tg_view(peer)
+        if not tg:
+            tg = dial
+        rows.append({
+            "call": peer.get("CALLSIGN") or "",
+            "id": str(peer.get("RADIO_ID") or peer.get("ID") or ""),
+            "hw": hw_label(peer),
+            "dial": dial,
+            "tg": tg,
+            "name": alias_tg(tg) if tg else "",
+            "ts": remap_ts(peer, tg),
+            "timer": peer_ua_timer(peer),
+            "sticky": "YES" if peer.get("STICKY") else "",
+            "time": peer.get("CONNECTED") or "",
+            "tg_state": tg_state,
+        })
     return {"stamp": now_stamp(), "rows": rows}
 
 

@@ -85,6 +85,37 @@ class TestPeerList(unittest.TestCase):
         self.assertTrue(mon.is_app_peer(peer))
         self.assertEqual(mon.app_tg_view(peer), ("235", ""))
 
+    def test_remap_lists_dial_users_not_unlink(self):
+        mon.CTABLE["MASTERS"].clear()
+        mon.CTABLE["PEERS"].clear()
+        mon.CTABLE["OPENBRIDGES"].clear()
+        dial = _peer("G4SST", 2347808)
+        dial["REFLECTOR"] = "23416"
+        dial["CONNECTION"] = "YES"
+        dial["UA_TIMER"] = 15
+        dial["STICKY"] = True
+        dial["CONNECTED"] = "12m 4s"
+        dial["TS1_STATIC"] = []
+        dial["TS2_STATIC"] = []
+        dial[1] = mon.empty_slot()
+        dial[2] = mon.empty_slot()
+        unlink = _peer("M0HOT", 2341011)
+        unlink["REFLECTOR"] = "4000"
+        unlink["CONNECTION"] = "YES"
+        unlink[1] = mon.empty_slot()
+        unlink[2] = mon.empty_slot()
+        mon.CTABLE["MASTERS"]["MASTER-A"] = {
+            "PEERS": {2347808: dial, 2341011: unlink},
+        }
+        rows = mon.remap_payload()["rows"]
+        self.assertEqual([row["id"] for row in rows], ["2347808"])
+        self.assertEqual(rows[0]["dial"], "23416")
+        self.assertEqual(rows[0]["tg"], "23416")
+        self.assertEqual(rows[0]["ts"], 2)
+        self.assertEqual(rows[0]["timer"], 15)
+        self.assertEqual(rows[0]["sticky"], "YES")
+        self.assertEqual(rows[0]["time"], "12m 4s")
+
     def test_qso_one_still_from_description(self):
         peer = _peer("M7OXP", 2357362)
         peer["DESCRIPTION"] = "qsoone android"
