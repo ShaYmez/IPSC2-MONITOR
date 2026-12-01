@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.0.0r.1
+
+- Side-menu version
+
 ## v0.1.2rc.1
 
 - Start this file
