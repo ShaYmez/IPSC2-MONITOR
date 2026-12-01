@@ -1,7 +1,7 @@
 #!/bin/bash
 # Install or refresh IPSC2-MONITOR on every System X master in fleet.env (not xpeer).
 # Run from a workstation with root SSH: bash deploy/fleet-install.sh
-set -euo pipefail
+set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 KEY="${SSH_KEY:-$HOME/.ssh/systemx_prod}"
@@ -18,7 +18,7 @@ if [ ! -f "$MAP" ]; then
 fi
 
 failed=0
-while IFS='|' read -r host port title country selfcare; do
+while IFS='|' read -r host port title country selfcare || [ -n "${host:-}" ]; do
   [[ "$host" =~ ^#.*$ || -z "${host// }" ]] && continue
   port="${port:-22}"
   echo "=== $host:$port ($title) ==="
@@ -35,7 +35,9 @@ while IFS='|' read -r host port title country selfcare; do
   fi
   code="$(curl -fsS -o /dev/null -w '%{http_code}' --max-time 15 "https://${host}/legacy/" 2>/dev/null || echo ERR)"
   echo "OK $host /legacy => $code"
-  [ "$code" = 200 ] || failed=$((failed + 1))
+  if [ "$code" != 200 ]; then
+    failed=$((failed + 1))
+  fi
 done < "$MAP"
 
 if [ "$failed" -gt 0 ]; then

@@ -1,1 +1,2 @@
 deploy/*.sh text eol=lf
+deploy/fleet.env text eol=lf
