@@ -27,7 +27,7 @@ while IFS='|' read -r host port title country selfcare || [ -n "${host:-}" ]; do
     failed=$((failed + 1))
     continue
   fi
-  if ! ssh -i "$KEY" -p "$port" -o BatchMode=yes -o ConnectTimeout=300 "root@${host}" \
+  if ! ssh -n -i "$KEY" -p "$port" -o BatchMode=yes -o ConnectTimeout=300 "root@${host}" \
     "chmod +x /tmp/ipsc2-install.sh && TITLE='${title}' CONTACT_COUNTRY='${country}' SELFCARE_URL='${selfcare}' bash /tmp/ipsc2-install.sh"; then
     echo "FAIL $host (install)" >&2
     failed=$((failed + 1))
