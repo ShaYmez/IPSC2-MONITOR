@@ -37,6 +37,7 @@ from pickle import loads
 from time import localtime, strftime, time
 
 from twisted.internet import reactor, task
+from twisted.internet.threads import deferToThread
 from twisted.internet.protocol import ReconnectingClientFactory
 from twisted.protocols.basic import NetstringReceiver
 from twisted.web.resource import Resource
@@ -112,6 +113,7 @@ REPORT_FACTORY = None
 ALIASES = {"peer": {}, "sub": {}, "tg": {}}
 ALIAS_STAMPS = {}
 ALIAS_MIN_BYTES = 32
+ALIAS_RELOAD_PENDING = False
 
 
 def int_id(value):
@@ -402,23 +404,37 @@ def load_alias_files(cfg):
 
 
 def reload_alias_files(force=False):
+    global ALIAS_RELOAD_PENDING
     if not SITE:
         return
     paths = _alias_paths()
-    changed = False
+    jobs = []
     for kind, path in paths.items():
         stamp = _path_stamp(path)
         if stamp is None or stamp[1] < ALIAS_MIN_BYTES:
             continue
         if force or ALIAS_STAMPS.get(kind) != stamp:
+            jobs.append((kind, path, stamp))
+    if not jobs:
+        return
+    if force:
+        changed = False
+        for kind, path, stamp in jobs:
             if _apply_alias_file(kind, path):
                 ALIAS_STAMPS[kind] = stamp
                 changed = True
-    if changed:
-        _refresh_call_fields()
+        if changed:
+            _refresh_call_fields()
+        return
+    if ALIAS_RELOAD_PENDING:
+        return
+    ALIAS_RELOAD_PENDING = True
+    deferToThread(_reload_aliases_worker, jobs).addCallback(
+        _commit_alias_reload
+    ).addErrback(_alias_reload_failed)
 
 
-def _apply_alias_file(kind, path):
+def _load_alias_file(kind, path):
     dest = {}
     if kind == "sub":
         count = _load_subscriber_file(path, dest)
@@ -426,6 +442,46 @@ def _apply_alias_file(kind, path):
     else:
         count = _load_json_aliases(path, dest)
         label = kind
+    return count, dest, label
+
+
+def _reload_aliases_worker(jobs):
+    """Parse changed alias files off the reactor thread."""
+    return [
+        (kind, path, stamp, *_load_alias_file(kind, path))
+        for kind, path, stamp in jobs
+    ]
+
+
+def _commit_alias_reload(results):
+    global ALIAS_RELOAD_PENDING
+    ALIAS_RELOAD_PENDING = False
+    changed = False
+    for kind, path, stamp, count, dest, label in results:
+        if count:
+            ALIASES[kind] = dest
+            ALIAS_STAMPS[kind] = stamp
+            logger.info("Loaded %s %s aliases from %s", count, label, path.name)
+            changed = True
+        else:
+            logger.info(
+                "Keeping %s %s aliases; %s is empty or not ready",
+                len(ALIASES[kind]),
+                label,
+                path.name,
+            )
+    if changed:
+        _refresh_call_fields()
+
+
+def _alias_reload_failed(failure):
+    global ALIAS_RELOAD_PENDING
+    ALIAS_RELOAD_PENDING = False
+    logger.warning("Alias reload failed: %s", failure.getErrorMessage())
+
+
+def _apply_alias_file(kind, path):
+    count, dest, label = _load_alias_file(kind, path)
     if count:
         ALIASES[kind] = dest
         logger.info("Loaded %s %s aliases from %s", count, label, path.name)
