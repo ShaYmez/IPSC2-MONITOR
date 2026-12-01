@@ -47,6 +47,20 @@ systemctl reload apache2
 
 Update later with `/opt/ipsc2-monitor/deploy/update.sh` (pull + restart). Site settings stay in `/etc/rysen/ipsc2mon.cfg` so a pull does not overwrite them.
 
+Fleet-wide install (from a machine with `~/.ssh/systemx_prod`):
+
+```bash
+bash deploy/fleet-install.sh
+```
+
+Per-host first install or repair:
+
+```bash
+TITLE=SystemX-Europe CONTACT_COUNTRY=Europe bash deploy/install.sh
+```
+
+(The script is copied to the master over SSH; it is also in the repo at `deploy/install.sh` after clone.)
+
 The UI is at `https://<master>/legacy/`. REPORT_CLIENTS on HBlink / RYSEN must allow the host (stock is `*`).
 
 See [CHANGELOG.md](CHANGELOG.md) for the lazy version notes (`VERSION` is what the side menu shows).
